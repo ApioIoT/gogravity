@@ -9,16 +9,7 @@ go get github.com/ApioIoT/gogravity
 
 #### Connect
 ```golang
-client, err := gogravity.New(gogravity.Config{
-  GravityUri: "http://localhost:7000",
-  Timezone: "Europe/Rome",
-})
-if err != nil {
-  panic(err)
-}
-defer client.Close()
-
-// Test connection
+client := New("your-gravity-uri")
 if err := client.Ping(context.Background()); err != nil {
   panic(err)
 }
@@ -44,24 +35,11 @@ if err != nil {
 }
 ```
 
-#### Try Dequeue
+#### Dequeue
 ```golang
-job, err := topic.TryDequeue(context.Background())
+job, err := topic.Dequeue(context.Background())
 if err != nil && !errors.Is(err, gogravity.ErrNoJob) {
   panic(err)
-}
-```
-
-#### Listen
-```golang
-jobs, unsub, err := topic.Listen("* * * * * *")
-if err != nil {
-  panic(err)
-}
-defer unsub()
-
-for job := range jobs {
-  // ...
 }
 ```
 

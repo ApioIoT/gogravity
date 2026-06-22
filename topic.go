@@ -7,28 +7,19 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-
-	"github.com/go-co-op/gocron/v2"
 )
 
 type Topic interface {
 	Enqueue(ctx context.Context, payload any) (Job, error)
-	TryDequeue(ctx context.Context) (Job, error)
-	Listen(crontab string) (<-chan JobMessage, UnsubFn, error)
+	Dequeue(ctx context.Context) (Job, error)
 	AddSchedule(ctx context.Context, schedule Schedule) (string, error)
 	RemoveSchedule(ctx context.Context, uuid string) error
-}
-
-type JobMessage struct {
-	Job *Job
-	Err error
 }
 
 type topic struct {
 	name       string
 	gravityUrl string
 	client     *http.Client
-	scheduler  gocron.Scheduler
 }
 
 func (t *topic) Enqueue(ctx context.Context, payload any) (Job, error) {
@@ -74,7 +65,7 @@ func (t *topic) Enqueue(ctx context.Context, payload any) (Job, error) {
 	return body.Data.ToDomain(), nil
 }
 
-func (t *topic) TryDequeue(ctx context.Context) (Job, error) {
+func (t *topic) Dequeue(ctx context.Context) (Job, error) {
 	u, err := url.JoinPath(t.gravityUrl, "topics", t.name, "dequeue")
 	if err != nil {
 		var zero Job
@@ -110,47 +101,6 @@ func (t *topic) TryDequeue(ctx context.Context) (Job, error) {
 	}
 
 	return body.Data.ToDomain(), nil
-}
-
-func (t *topic) Listen(crontab string) (<-chan JobMessage, UnsubFn, error) {
-	ctx, cancel := context.WithCancel(context.Background())
-
-	jobsChan := make(chan JobMessage)
-
-	task := func() {
-		job, err := t.TryDequeue(ctx)
-		if errors.Is(err, ErrNoJob) {
-			return
-		}
-		if errors.Is(err, context.Canceled) {
-			return
-		}
-
-		jobsChan <- JobMessage{
-			Job: &job,
-			Err: err,
-		}
-	}
-
-	j, err := t.scheduler.NewJob(gocron.CronJob(crontab, true), gocron.NewTask(task))
-	if err != nil {
-		cancel()
-		return nil, nil, errors.Join(ErrListenJobs, err)
-	}
-
-	if err := j.RunNow(); err != nil {
-		cancel()
-		return nil, nil, errors.Join(ErrListenJobs, err)
-	}
-
-	return jobsChan, func() error {
-		cancel()
-		if err := t.scheduler.RemoveJob(j.ID()); err != nil {
-			return errors.Join(ErrUnsbscribe, err)
-		}
-		close(jobsChan)
-		return nil
-	}, nil
 }
 
 func (t *topic) AddSchedule(ctx context.Context, schedule Schedule) (string, error) {

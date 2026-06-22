@@ -7,9 +7,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"time"
-
-	"github.com/go-co-op/gocron/v2"
 )
 
 type Gravity interface {
@@ -18,14 +15,11 @@ type Gravity interface {
 	Complete(ctx context.Context, job Job, out ...any) error
 	Fail(ctx context.Context, job Job, reason ...any) error
 	Return(ctx context.Context, job Job) error
-
-	Close() error
 }
 
 type gravity struct {
-	url       string
-	client    *http.Client
-	scheduler gocron.Scheduler
+	url    string
+	client *http.Client
 }
 
 func (g *gravity) Ping(ctx context.Context) error {
@@ -91,7 +85,6 @@ func (g *gravity) Topic(ctx context.Context, name string, createIfNotExist ...bo
 		name:       name,
 		gravityUrl: g.url,
 		client:     g.client,
-		scheduler:  g.scheduler,
 	}, nil
 }
 
@@ -194,36 +187,9 @@ func (g *gravity) Return(ctx context.Context, job Job) error {
 	return nil
 }
 
-func (g *gravity) Close() error {
-	return g.scheduler.Shutdown()
-}
-
-type Config struct {
-	GravityUri string
-	Timezone   string
-}
-
-func New(config Config) (Gravity, error) {
-	timezone := "Europe/Rome"
-	if config.Timezone != "" {
-		timezone = config.Timezone
-	}
-
-	location, err := time.LoadLocation(timezone)
-	if err != nil {
-		return nil, err
-	}
-
-	scheduler, err := gocron.NewScheduler(gocron.WithLocation(location))
-	if err != nil {
-		return nil, err
-	}
-
-	scheduler.Start()
-
+func New(uri string) Gravity {
 	return &gravity{
-		url:       config.GravityUri,
-		client:    &http.Client{},
-		scheduler: scheduler,
-	}, nil
+		url:    uri,
+		client: &http.Client{},
+	}
 }

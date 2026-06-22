@@ -17,15 +17,7 @@ func TestPing(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	client, err := New(Config{GravityUri: GRAVITY_URL})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := client.Close(); err != nil {
-			t.Fatal(err)
-		}
-	}()
+	client := New(GRAVITY_URL)
 
 	if err := client.Ping(ctx); err != nil {
 		t.Fatal(err)
@@ -34,50 +26,38 @@ func TestPing(t *testing.T) {
 
 func TestEnqueue(t *testing.T) {
 	ctx := context.Background()
-	client, err := New(Config{GravityUri: GRAVITY_URL})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := client.Close(); err != nil {
-			t.Fatal(err)
-		}
-	}()
+	client := New(GRAVITY_URL)
 
 	topic, err := client.Topic(ctx, GRAVITY_TOPIC)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := topic.Enqueue(ctx, "{\"message\": \"Job for complete\"}"); err != nil {
+	type payload struct {
+		Message string `json:"message"`
+	}
+
+	if _, err := topic.Enqueue(ctx, payload{Message: "Job for complete"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := topic.Enqueue(ctx, "{\"message\": \"Job for fail\"}"); err != nil {
+	if _, err := topic.Enqueue(ctx, payload{Message: "Job for fail"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := topic.Enqueue(ctx, "{\"message\": \"Job for read\"}"); err != nil {
+	if _, err := topic.Enqueue(ctx, payload{Message: "Job for read"}); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestComplete(t *testing.T) {
 	ctx := context.Background()
-	client, err := New(Config{GravityUri: GRAVITY_URL})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := client.Close(); err != nil {
-			t.Fatal(err)
-		}
-	}()
+	client := New(GRAVITY_URL)
 
 	topic, err := client.Topic(ctx, GRAVITY_TOPIC, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	job, err := topic.TryDequeue(ctx)
+	job, err := topic.Dequeue(ctx)
 	if err != nil {
 		if errors.Is(err, ErrNoJob) {
 			return
@@ -93,22 +73,14 @@ func TestComplete(t *testing.T) {
 
 func TestFail(t *testing.T) {
 	ctx := context.Background()
-	client, err := New(Config{GravityUri: GRAVITY_URL})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := client.Close(); err != nil {
-			t.Fatal(err)
-		}
-	}()
+	client := New(GRAVITY_URL)
 
 	topic, err := client.Topic(ctx, GRAVITY_TOPIC)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	job, err := topic.TryDequeue(ctx)
+	job, err := topic.Dequeue(ctx)
 	if err != nil {
 		if errors.Is(err, ErrNoJob) {
 			return
@@ -124,22 +96,14 @@ func TestFail(t *testing.T) {
 
 func TestTryDequeue(t *testing.T) {
 	ctx := context.Background()
-	client, err := New(Config{GravityUri: GRAVITY_URL})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := client.Close(); err != nil {
-			t.Fatal(err)
-		}
-	}()
+	client := New(GRAVITY_URL)
 
 	topic, err := client.Topic(ctx, GRAVITY_TOPIC)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	job, err := topic.TryDequeue(ctx)
+	job, err := topic.Dequeue(ctx)
 	if err != nil {
 		if errors.Is(err, ErrNoJob) {
 			return
@@ -165,15 +129,7 @@ func TestTryDequeue(t *testing.T) {
 
 func TestSchedule(t *testing.T) {
 	ctx := context.Background()
-	client, err := New(Config{GravityUri: GRAVITY_URL})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := client.Close(); err != nil {
-			t.Fatal(err)
-		}
-	}()
+	client := New(GRAVITY_URL)
 
 	topic, err := client.Topic(ctx, GRAVITY_TOPIC)
 	if err != nil {
