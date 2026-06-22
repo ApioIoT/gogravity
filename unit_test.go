@@ -13,7 +13,7 @@ const (
 	GRAVITY_TOPIC = "first-topic"
 )
 
-func TestConnection(t *testing.T) {
+func TestPing(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
@@ -49,17 +49,13 @@ func TestEnqueue(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	type payload struct {
-		Message string `json:"message"`
-	}
-
-	if _, err := topic.Enqueue(ctx, payload{Message: "Job for complete"}); err != nil {
+	if _, err := topic.Enqueue(ctx, "{\"message\": \"Job for complete\"}"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := topic.Enqueue(ctx, payload{Message: "Job for fail"}); err != nil {
+	if _, err := topic.Enqueue(ctx, "{\"message\": \"Job for fail\"}"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := topic.Enqueue(ctx, payload{Message: "Job for read"}); err != nil {
+	if _, err := topic.Enqueue(ctx, "{\"message\": \"Job for read\"}"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -126,7 +122,7 @@ func TestFail(t *testing.T) {
 	}
 }
 
-func TestRead(t *testing.T) {
+func TestTryDequeue(t *testing.T) {
 	ctx := context.Background()
 	client, err := New(Config{GravityUri: GRAVITY_URL})
 	if err != nil {
@@ -152,7 +148,7 @@ func TestRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	data, ok := job.Data.(map[string]interface{})
+	data, ok := job.Data.(map[string]any)
 	if !ok {
 		t.Fatal("Can't cast response")
 	}
@@ -167,7 +163,7 @@ func TestRead(t *testing.T) {
 	}
 }
 
-func TestSchedules(t *testing.T) {
+func TestSchedule(t *testing.T) {
 	ctx := context.Background()
 	client, err := New(Config{GravityUri: GRAVITY_URL})
 	if err != nil {
