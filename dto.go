@@ -18,18 +18,18 @@ type topicRequest struct {
 }
 
 type job_DTO struct {
-	Uuid         string    `json:"uuid,omitempty"`
-	Data         any       `json:"data,omitempty"`
-	Retries      int       `json:"retries,omitempty"`
-	Priority     int       `json:"priority,omitempty"`
-	BackoffUntil string    `json:"backoffUntil,omitempty"`
-	Topic        string    `json:"topic,omitempty"`
-	Status       string    `json:"status,omitempty"`
-	WorkflowId   string    `json:"workflowId,omitempty"`
-	Output       any       `json:"output,omitempty"`
-	Error        any       `json:"error,omitempty"`
-	CompletedAt  time.Time `json:"completedAt,omitempty"`
-	StartedAt    time.Time `json:"startedAt,omitempty"`
+	Uuid         string    `json:"uuid"`
+	Data         any       `json:"data"`
+	Retries      int       `json:"retries"`
+	Priority     int       `json:"priority"`
+	BackoffUntil string    `json:"backoffUntil"`
+	Topic        string    `json:"topic"`
+	Status       string    `json:"status"`
+	WorkflowId   string    `json:"workflowId"`
+	Output       any       `json:"output"`
+	Error        any       `json:"error"`
+	CompletedAt  time.Time `json:"completedAt"`
+	StartedAt    time.Time `json:"startedAt"`
 }
 
 func (j job_DTO) ToDomain() Job {
