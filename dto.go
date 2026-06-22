@@ -71,10 +71,11 @@ type jobRequest struct {
 }
 
 type schedule_DTO struct {
-	Topic        string `json:"topic"`
-	Cron         string `json:"cron"`
-	CronTimezone string `json:"cronTimezone"`
-	Active       bool   `json:"active"`
-	ScheduleOnce bool   `json:"scheduleOnce"`
-	Delay        int32  `json:"delay"`
+	Uuid         *string `json:"uuid,omitempty"`
+	Topic        string  `json:"topic"`
+	Cron         string  `json:"cron"`
+	CronTimezone string  `json:"cronTimezone"`
+	Active       bool    `json:"active"`
+	ScheduleOnce bool    `json:"scheduleOnce"`
+	Delay        int32   `json:"delay"`
 }

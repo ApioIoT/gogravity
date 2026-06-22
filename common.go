@@ -20,7 +20,8 @@ var (
 	ErrListenJobs    = errors.New("gravity: listen jobs erro")
 	ErrUnsbscribe    = errors.New("gravity: unsubscribe erro")
 
-	ErrAddSchedule = errors.New("gravity: add schedule error")
+	ErrAddSchedule    = errors.New("gravity: add schedule error")
+	ErrRemoveSchedule = errors.New("gravity: remove schedule error")
 )
 
 func buildError(body io.ReadCloser, mainErr error) error {

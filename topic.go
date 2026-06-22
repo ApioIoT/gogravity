@@ -15,7 +15,8 @@ type Topic interface {
 	Enqueue(ctx context.Context, payload any) (Job, error)
 	TryDequeue(ctx context.Context) (Job, error)
 	Listen(crontab string) (<-chan JobMessage, UnsubFn, error)
-	AddSchedule(ctx context.Context, schedule Schedule) error
+	AddSchedule(ctx context.Context, schedule Schedule) (string, error)
+	RemoveSchedule(ctx context.Context, uuid string) error
 }
 
 type JobMessage struct {
@@ -152,10 +153,10 @@ func (t *topic) Listen(crontab string) (<-chan JobMessage, UnsubFn, error) {
 	}, nil
 }
 
-func (t *topic) AddSchedule(ctx context.Context, schedule Schedule) error {
+func (t *topic) AddSchedule(ctx context.Context, schedule Schedule) (string, error) {
 	u, err := url.JoinPath(t.gravityUrl, "schedules")
 	if err != nil {
-		return errors.Join(ErrAddSchedule, err)
+		return "", errors.Join(ErrAddSchedule, err)
 	}
 
 	payload := schedule_DTO{
@@ -169,25 +170,57 @@ func (t *topic) AddSchedule(ctx context.Context, schedule Schedule) error {
 
 	b, err := json.Marshal(payload)
 	if err != nil {
-		return errors.Join(ErrAddSchedule, err)
+		return "", errors.Join(ErrAddSchedule, err)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(b))
 	if err != nil {
-		return errors.Join(ErrAddSchedule, err)
+		return "", errors.Join(ErrAddSchedule, err)
 	}
 
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := t.client.Do(req)
 	if err != nil {
-		return errors.Join(ErrAddSchedule, err)
+		return "", errors.Join(ErrAddSchedule, err)
 	}
 	//nolint:errcheck
 	defer resp.Body.Close()
 
 	if resp.StatusCode >= 400 {
-		return buildError(resp.Body, ErrAddSchedule)
+		return "", buildError(resp.Body, ErrAddSchedule)
+	}
+
+	var body apioResponse[schedule_DTO]
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return "", errors.Join(ErrAddSchedule, err)
+	}
+
+	return *body.Data.Uuid, nil
+}
+
+func (t *topic) RemoveSchedule(ctx context.Context, uuid string) error {
+	u, err := url.JoinPath(t.gravityUrl, "schedules", uuid)
+	if err != nil {
+		return errors.Join(ErrRemoveSchedule, err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, u, nil)
+	if err != nil {
+		return errors.Join(ErrRemoveSchedule, err)
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := t.client.Do(req)
+	if err != nil {
+		return errors.Join(ErrRemoveSchedule, err)
+	}
+	//nolint:errcheck
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 {
+		return buildError(resp.Body, ErrRemoveSchedule)
 	}
 
 	return nil

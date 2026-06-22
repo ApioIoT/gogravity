@@ -188,7 +188,12 @@ func TestSchedule(t *testing.T) {
 		Delay:    0,
 	}
 
-	if err := topic.AddSchedule(ctx, schedule); err != nil {
+	scheduleUuid, err := topic.AddSchedule(ctx, schedule)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := topic.RemoveSchedule(ctx, scheduleUuid); err != nil {
 		t.Fatal(err)
 	}
 }
