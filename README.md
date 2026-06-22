@@ -7,7 +7,7 @@ An SDK for work with [Apio Gravity](https://gitlab.com/apio-private/apio-gravity
 go get github.com/ApioIoT/gogravity
 ```
 
-#### Base setup
+#### Connect
 ```golang
 client, err := gogravity.New(gogravity.Config{
   GravityUri: "http://localhost:7000",
@@ -22,7 +22,10 @@ defer client.Close()
 if err := client.Ping(context.Background()); err != nil {
   panic(err)
 }
+```
 
+#### Topic
+```golang
 topic, err := client.Topic(context.Background(), "project.resource.action")
 if err != nil {
   panic(err)
@@ -35,7 +38,8 @@ type Payload struct {
   Message string `json:"message"`
 }
 
-if _, err := topic.Enqueue(context.Background(), Payload{ Message: "ciao" }); err != nil {
+job, err := topic.Enqueue(context.Background(), Payload{ Message: "ciao" })
+if err != nil {
   panic(err)
 }
 ```
@@ -82,7 +86,7 @@ if err := client.Return(context.Background(), job); err != nil {
 } 
 ```
 
-#### Add a schedule
+#### Schedule
 ```golang
 schedule := gogravity.Schedule{
   Cron:     "*/5 * * * * *", 
@@ -92,7 +96,12 @@ schedule := gogravity.Schedule{
   Delay:    0,
 }
 
-if err := client.AddSchedule(context.Background(), schedule); err != nil {
+uuid, err := client.AddSchedule(context.Background(), schedule)
+if err != nil {
+  panic(err)
+}
+
+if err := topic.RemoveSchedule(context.Background(), uuid); err != nil {
   panic(err)
 }
 ```
