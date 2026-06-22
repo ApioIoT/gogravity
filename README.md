@@ -9,80 +9,90 @@ go get github.com/ApioIoT/gogravity
 
 #### Base setup
 ```golang
-gravity := gogravity.New("http://localhost:7000")
+client, err := gogravity.New(gogravity.Config{
+  GravityUri: "http://localhost:7000",
+  Timezone: "Europe/Rome",
+})
+if err != nil {
+  panic(err)
+}
+defer client.Close()
 
 // Test connection
-if err := gravity.Ping(context.Background()); err != nil {
-  log.Fatal(err)
+if err := client.Ping(context.Background()); err != nil {
+  panic(err)
 }
 
-// Setup a topic (set true on the second parameter create a topic if not exists)
-topic, err := gravity.Topic("project.resource.action", true)
+topic, err := client.Topic(context.Background(), "project.resource.action")
 if err != nil {
-  log.Fatal(err)
+  panic(err)
 }
 ```
 
-#### Enqueue a job
+#### Enqueue
 ```golang
 type Payload struct {
   Message string `json:"message"`
 }
 
-if err := topic.Enqueue(Payload{ Message: "ciao" }); err != nil {
-  log.Fatal(err)
+if _, err := topic.Enqueue(context.Background(), Payload{ Message: "ciao" }); err != nil {
+  panic(err)
 }
 ```
 
-#### Dequeue a job
+#### Try Dequeue
 ```golang
-job, err := topic.Dequeue()
-if err != nil {
-  t.Fatal(err)
+job, err := topic.TryDequeue(context.Background())
+if err != nil && !errors.Is(err, gogravity.ErrNoJob) {
+  panic(err)
 }
 ```
 
-#### Listen for a job
+#### Listen
 ```golang
-jobs, cancel, err := topic.Listen("* * * * * *", "Europe/Rome")
+jobs, unsub, err := topic.Listen("* * * * * *")
 if err != nil {
-  log.Fatal(err)
+  panic(err)
 }
-defer func() {
-  if err := cancel(); err != nil {
-    log.Fatal(err)
-  }
-}()
+defer unsub()
 
 for job := range jobs {
   // ...
 }
 ```
 
-#### Complete a job
+#### Complete
 ```golang
-if err := gravity.Complete(job, nil); err != nil {
-  log.Fatal(err)
+if err := client.Complete(context.Background(), job); err != nil {
+  panic(err)
 } 
 ```
 
-#### Fail a job
+#### Fail
 ```golang
-if err := gravity.Fail(job, nil); err != nil {
-  log.Fatal(err)
+if err := client.Fail(context.Background(), job); err != nil {
+  panic(err)
 }
 ```
 
-#### Return a job
+#### Return
 ```golang
-if err := gravity.Return(job); err != nil {
-  log.Fatal(err)
+if err := client.Return(context.Background(), job); err != nil {
+  panic(err)
 } 
 ```
 
 #### Add a schedule
 ```golang
-if err := topic.AddSchedule("*/5 * * * * *", "Europe/Rome", true, false, 0); err != nil {
-  t.Fatal(err)
+schedule := gogravity.Schedule{
+  Cron:     "*/5 * * * * *", 
+  Timezon:  "Europe/Rome", 
+  Active:   true, 
+  Once:     false, 
+  Delay:    0,
+}
+
+if err := client.AddSchedule(context.Background(), schedule); err != nil {
+  panic(err)
 }
 ```

@@ -2,188 +2,192 @@ package gogravity
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
 	"net/http"
 	"net/url"
-	"os"
-	"time"
 
 	"github.com/go-co-op/gocron/v2"
 )
 
-const JOBS_BUFFER_SIZE = 100
+type Topic interface {
+	Enqueue(ctx context.Context, payload any) (Job, error)
+	TryDequeue(ctx context.Context) (Job, error)
+	Listen(crontab string) (<-chan JobMessage, UnsubFn, error)
+	AddSchedule(ctx context.Context, schedule Schedule) error
+}
+
+type JobMessage struct {
+	Job *Job
+	Err error
+}
 
 type topic struct {
 	name       string
 	gravityUrl string
+	client     *http.Client
+	scheduler  gocron.Scheduler
 }
 
-func (t *topic) Enqueue(payload interface{}) (*job, error) {
-	bPayload, err := json.Marshal(payload)
-	if err != nil {
-		return nil, err
-	}
-
+func (t *topic) Enqueue(ctx context.Context, payload any) (Job, error) {
 	u, err := url.JoinPath(t.gravityUrl, "topics", t.name, "enqueue")
 	if err != nil {
-		return nil, err
-	}
-
-	resp, err := http.Post(u, "application/json", bytes.NewReader(bPayload))
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 400 {
-		return nil, errors.New("gravity worker: error adding job")
-	}
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-
-	var apioResp jobResponse
-
-	if err := json.Unmarshal(body, &apioResp); err != nil {
-		return nil, err
-	}
-
-	return &apioResp.Data, nil
-}
-
-func (t *topic) Dequeue() (*job, error) {
-	u, err := url.JoinPath(t.gravityUrl, "topics", t.name, "dequeue")
-	if err != nil {
-		return nil, err
-	}
-
-	resp, err := http.Post(u, "application/json", nil)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-
-	if resp.StatusCode >= 400 {
-		var apioResp errorResponse
-		if err := json.Unmarshal(body, &apioResp); err != nil {
-			return nil, newApioError(resp.StatusCode, "gravity worker: Error getting job")
-		}
-		return nil, newApioError(resp.StatusCode, fmt.Sprintf("gravity worker: %s", apioResp.Error.Message))
-	}
-
-	var apioResp jobResponse
-	if err := json.Unmarshal(body, &apioResp); err != nil {
-		return nil, err
-	}
-
-	return &apioResp.Data, nil
-}
-
-func (t *topic) Listen(scheduling string, timezone string) (<-chan *job, func() error, error) {
-	jobsChan := make(chan *job, JOBS_BUFFER_SIZE)
-
-	location, err := time.LoadLocation(timezone)
-	if err != nil {
-		return nil, dummyFunc, err
-	}
-
-	scheduler, err := gocron.NewScheduler(gocron.WithLocation(location))
-	if err != nil {
-		return nil, dummyFunc, err
-	}
-
-	task := func() {
-		job, err := t.Dequeue()
-		if err != nil {
-			apioErr, ok := err.(*apioError)
-			if !ok || apioErr.StatusCode != 404 {
-				fmt.Fprintln(os.Stderr, err)
-			}
-		} else {
-			jobsChan <- job
-		}
-	}
-
-	j, err := scheduler.NewJob(gocron.CronJob(scheduling, true), gocron.NewTask(task))
-	if err != nil {
-		return nil, dummyFunc, err
-	}
-
-	scheduler.Start()
-
-	if err := j.RunNow(); err != nil {
-		return nil, dummyFunc, err
-	}
-
-	return jobsChan, func() error {
-		if err := scheduler.Shutdown(); err != nil {
-			return err
-		}
-
-		close(jobsChan)
-
-		return nil
-	}, nil
-}
-
-func (t *topic) AddSchedule(crontab string, timezone string, active bool, once bool, delay int32) error {
-	u, err := url.JoinPath(t.gravityUrl, "schedules")
-	if err != nil {
-		return err
-	}
-
-	type payloadType struct {
-		Topic        string `json:"topic"`
-		Cron         string `json:"cron"`
-		CronTimezone string `json:"cronTimezone"`
-		Active       bool   `json:"active"`
-		ScheduleOnce bool   `json:"scheduleOnce"`
-		Delay        int32  `json:"delay"`
-	}
-
-	payload := payloadType{
-		Topic:        t.name,
-		Cron:         crontab,
-		CronTimezone: timezone,
-		Active:       active,
-		ScheduleOnce: once,
-		Delay:        delay,
+		var zero Job
+		return zero, errors.Join(ErrEnqueueJob, err)
 	}
 
 	b, err := json.Marshal(payload)
 	if err != nil {
-		return err
+		var zero Job
+		return zero, errors.Join(ErrEnqueueJob, err)
 	}
 
-	resp, err := http.Post(u, "application/json", bytes.NewReader(b))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(b))
 	if err != nil {
-		return err
+		var zero Job
+		return zero, errors.Join(ErrEnqueueJob, err)
 	}
+
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := t.client.Do(req)
+	if err != nil {
+		var zero Job
+		return zero, errors.Join(ErrEnqueueJob, err)
+	}
+	//nolint:errcheck
 	defer resp.Body.Close()
 
-	if resp.StatusCode != 200 {
-		var apioErr apioError
+	if resp.StatusCode >= 400 {
+		var zero Job
+		return zero, buildError(resp.Body, ErrEnqueueJob)
+	}
 
-		body, err := io.ReadAll(resp.Body)
-		if err != nil {
-			return err
+	var body apioResponse[job_DTO]
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		var zero Job
+		return zero, errors.Join(ErrEnqueueJob, err)
+	}
+
+	return body.Data.ToDomain(), nil
+}
+
+func (t *topic) TryDequeue(ctx context.Context) (Job, error) {
+	u, err := url.JoinPath(t.gravityUrl, "topics", t.name, "dequeue")
+	if err != nil {
+		var zero Job
+		return zero, errors.Join(ErrTryDequeueJob, err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, nil)
+	if err != nil {
+		var zero Job
+		return zero, errors.Join(ErrTryDequeueJob, err)
+	}
+
+	resp, err := t.client.Do(req)
+	if err != nil {
+		var zero Job
+		return zero, errors.Join(ErrTryDequeueJob, err)
+	}
+	//nolint:errcheck
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 {
+		var zero Job
+		if resp.StatusCode == 404 {
+			return zero, ErrNoJob
+		}
+		return zero, buildError(resp.Body, ErrTryDequeueJob)
+	}
+
+	var body apioResponse[job_DTO]
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		var zero Job
+		return zero, errors.Join(ErrTryDequeueJob, err)
+	}
+
+	return body.Data.ToDomain(), nil
+}
+
+func (t *topic) Listen(crontab string) (<-chan JobMessage, UnsubFn, error) {
+	ctx, cancel := context.WithCancel(context.Background())
+
+	jobsChan := make(chan JobMessage)
+
+	task := func() {
+		job, err := t.TryDequeue(ctx)
+		if errors.Is(err, ErrNoJob) {
+			return
+		}
+		if errors.Is(err, context.Canceled) {
+			return
 		}
 
-		if err := json.Unmarshal(body, &apioErr); err != nil {
-			return err
+		jobsChan <- JobMessage{
+			Job: &job,
+			Err: err,
 		}
+	}
 
-		return errors.New(apioErr.Message)
+	j, err := t.scheduler.NewJob(gocron.CronJob(crontab, true), gocron.NewTask(task))
+	if err != nil {
+		cancel()
+		return nil, nil, errors.Join(ErrListenJobs, err)
+	}
+
+	if err := j.RunNow(); err != nil {
+		cancel()
+		return nil, nil, errors.Join(ErrListenJobs, err)
+	}
+
+	return jobsChan, func() error {
+		cancel()
+		if err := t.scheduler.RemoveJob(j.ID()); err != nil {
+			return errors.Join(ErrUnsbscribe, err)
+		}
+		close(jobsChan)
+		return nil
+	}, nil
+}
+
+func (t *topic) AddSchedule(ctx context.Context, schedule Schedule) error {
+	u, err := url.JoinPath(t.gravityUrl, "schedules")
+	if err != nil {
+		return errors.Join(ErrAddSchedule, err)
+	}
+
+	payload := schedule_DTO{
+		Topic:        t.name,
+		Cron:         schedule.Cron,
+		CronTimezone: schedule.Timezone,
+		Active:       schedule.Active,
+		ScheduleOnce: schedule.Once,
+		Delay:        schedule.Delay,
+	}
+
+	b, err := json.Marshal(payload)
+	if err != nil {
+		return errors.Join(ErrAddSchedule, err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(b))
+	if err != nil {
+		return errors.Join(ErrAddSchedule, err)
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := t.client.Do(req)
+	if err != nil {
+		return errors.Join(ErrAddSchedule, err)
+	}
+	//nolint:errcheck
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 {
+		return buildError(resp.Body, ErrAddSchedule)
 	}
 
 	return nil

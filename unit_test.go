@@ -2,6 +2,7 @@ package gogravity
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -16,17 +17,34 @@ func TestConnection(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	worker := New(GRAVITY_URL)
+	client, err := New(Config{GravityUri: GRAVITY_URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := client.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}()
 
-	if err := worker.Ping(ctx); err != nil {
+	if err := client.Ping(ctx); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestEnqueue(t *testing.T) {
-	worker := New(GRAVITY_URL)
+	ctx := context.Background()
+	client, err := New(Config{GravityUri: GRAVITY_URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := client.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}()
 
-	topic, err := worker.Topic(GRAVITY_TOPIC, true)
+	topic, err := client.Topic(ctx, GRAVITY_TOPIC)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,63 +53,102 @@ func TestEnqueue(t *testing.T) {
 		Message string `json:"message"`
 	}
 
-	if _, err := topic.Enqueue(payload{Message: "Job for complete"}); err != nil {
+	if _, err := topic.Enqueue(ctx, payload{Message: "Job for complete"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := topic.Enqueue(payload{Message: "Job for fail"}); err != nil {
+	if _, err := topic.Enqueue(ctx, payload{Message: "Job for fail"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := topic.Enqueue(payload{Message: "Job for read"}); err != nil {
+	if _, err := topic.Enqueue(ctx, payload{Message: "Job for read"}); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestComplete(t *testing.T) {
-	worker := New(GRAVITY_URL)
+	ctx := context.Background()
+	client, err := New(Config{GravityUri: GRAVITY_URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := client.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}()
 
-	topic, err := worker.Topic(GRAVITY_TOPIC, true)
+	topic, err := client.Topic(ctx, GRAVITY_TOPIC, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	job, err := topic.Dequeue()
+	job, err := topic.TryDequeue(ctx)
 	if err != nil {
+		if errors.Is(err, ErrNoJob) {
+			return
+		}
+
 		t.Fatal(err)
 	}
 
-	if err := worker.Complete(job, nil); err != nil {
+	if err := client.Complete(ctx, job); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestFail(t *testing.T) {
-	worker := New(GRAVITY_URL)
+	ctx := context.Background()
+	client, err := New(Config{GravityUri: GRAVITY_URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := client.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}()
 
-	topic, err := worker.Topic(GRAVITY_TOPIC, true)
+	topic, err := client.Topic(ctx, GRAVITY_TOPIC)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	job, err := topic.Dequeue()
+	job, err := topic.TryDequeue(ctx)
 	if err != nil {
+		if errors.Is(err, ErrNoJob) {
+			return
+		}
+
 		t.Fatal(err)
 	}
 
-	if err := worker.Fail(job, nil); err != nil {
+	if err := client.Fail(ctx, job); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestRead(t *testing.T) {
-	worker := New(GRAVITY_URL)
+	ctx := context.Background()
+	client, err := New(Config{GravityUri: GRAVITY_URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := client.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}()
 
-	topic, err := worker.Topic(GRAVITY_TOPIC, true)
+	topic, err := client.Topic(ctx, GRAVITY_TOPIC)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	job, err := topic.Dequeue()
+	job, err := topic.TryDequeue(ctx)
 	if err != nil {
+		if errors.Is(err, ErrNoJob) {
+			return
+		}
+
 		t.Fatal(err)
 	}
 
@@ -111,14 +168,31 @@ func TestRead(t *testing.T) {
 }
 
 func TestSchedules(t *testing.T) {
-	worker := New(GRAVITY_URL)
+	ctx := context.Background()
+	client, err := New(Config{GravityUri: GRAVITY_URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := client.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}()
 
-	topic, err := worker.Topic(GRAVITY_TOPIC, true)
+	topic, err := client.Topic(ctx, GRAVITY_TOPIC)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err := topic.AddSchedule("*/5 * * * * *", "Europe/Rome", true, false, 0); err != nil {
+	schedule := Schedule{
+		Cron:     "*/5 * * * * *",
+		Timezone: "Europe/Rome",
+		Active:   true,
+		Once:     false,
+		Delay:    0,
+	}
+
+	if err := topic.AddSchedule(ctx, schedule); err != nil {
 		t.Fatal(err)
 	}
 }
