@@ -79,3 +79,14 @@ type schedule_DTO struct {
 	ScheduleOnce bool    `json:"scheduleOnce"`
 	Delay        int32   `json:"delay"`
 }
+
+func newScheduleDto(topic string, schedule Schedule) schedule_DTO {
+	return schedule_DTO{
+		Topic:        topic,
+		Cron:         schedule.Cron,
+		CronTimezone: schedule.Timezone,
+		Active:       schedule.Active,
+		ScheduleOnce: schedule.Once,
+		Delay:        schedule.Delay,
+	}
+}

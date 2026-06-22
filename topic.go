@@ -109,16 +109,7 @@ func (t *topic) AddSchedule(ctx context.Context, schedule Schedule) (string, err
 		return "", errors.Join(ErrAddSchedule, err)
 	}
 
-	payload := schedule_DTO{
-		Topic:        t.name,
-		Cron:         schedule.Cron,
-		CronTimezone: schedule.Timezone,
-		Active:       schedule.Active,
-		ScheduleOnce: schedule.Once,
-		Delay:        schedule.Delay,
-	}
-
-	b, err := json.Marshal(payload)
+	b, err := json.Marshal(newScheduleDto(t.name, schedule))
 	if err != nil {
 		return "", errors.Join(ErrAddSchedule, err)
 	}
