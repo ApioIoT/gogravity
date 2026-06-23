@@ -59,7 +59,7 @@ func TestComplete(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	job, err := topic.Dequeue(ctx)
+	job, err := topic.TryDequeue(ctx)
 	if err != nil {
 		if errors.Is(err, gogravity.ErrNoJob) {
 			return
@@ -82,7 +82,7 @@ func TestFail(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	job, err := topic.Dequeue(ctx)
+	job, err := topic.TryDequeue(ctx)
 	if err != nil {
 		if errors.Is(err, gogravity.ErrNoJob) {
 			return
@@ -105,7 +105,7 @@ func TestTryDequeue(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	job, err := topic.Dequeue(ctx)
+	job, err := topic.TryDequeue(ctx)
 	if err != nil {
 		if errors.Is(err, gogravity.ErrNoJob) {
 			return

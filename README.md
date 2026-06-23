@@ -39,7 +39,7 @@ if err != nil {
 
 #### Dequeue
 ```golang
-job, err := topic.Dequeue(context.Background())
+job, err := topic.TryDequeue(context.Background())
 if err != nil && !errors.Is(err, gogravity.ErrNoJob) {
   panic(err)
 }

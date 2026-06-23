@@ -11,7 +11,7 @@ import (
 
 type Topic interface {
 	Enqueue(ctx context.Context, payload any) (Job, error)
-	Dequeue(ctx context.Context) (Job, error)
+	TryDequeue(ctx context.Context) (Job, error)
 	AddSchedule(ctx context.Context, schedule Schedule) (string, error)
 	RemoveSchedule(ctx context.Context, uuid string) error
 }
@@ -65,7 +65,7 @@ func (t *topic) Enqueue(ctx context.Context, payload any) (Job, error) {
 	return body.Data.ToDomain(), nil
 }
 
-func (t *topic) Dequeue(ctx context.Context) (Job, error) {
+func (t *topic) TryDequeue(ctx context.Context) (Job, error) {
 	u, err := url.JoinPath(t.gravityUrl, "topics", t.name, "dequeue")
 	if err != nil {
 		var zero Job
