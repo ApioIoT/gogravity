@@ -25,7 +25,9 @@ type jobResponse struct {
 	StartedAt    time.Time       `json:"startedAt"`
 }
 
-func (j jobResponse) ToDomain() Job {
+func (j jobResponse) ToDomain(url string, client *http.Client) Job {
+	base := newBaseJob(url, client, j.Uuid)
+
 	var status JobStatus
 	switch j.Status {
 	case "queued":
@@ -55,6 +57,9 @@ func (j jobResponse) ToDomain() Job {
 		CompletedAt:  j.CompletedAt,
 		StartedAt:    j.StartedAt,
 		Status:       status,
+		Completable:  base,
+		Failable:     base,
+		Returnable:   base,
 	}
 }
 
@@ -128,7 +133,7 @@ func (t *topic) AddJob(ctx context.Context, data []byte) (Job, error) {
 		return zero, errors.Join(ErrAddJob, err)
 	}
 
-	return body.Data.ToDomain(), nil
+	return body.Data.ToDomain(t.gravityUrl, t.client), nil
 }
 
 func (t *topic) FindJob(ctx context.Context) (Job, error) {
@@ -166,7 +171,7 @@ func (t *topic) FindJob(ctx context.Context) (Job, error) {
 		return zero, errors.Join(ErrFindJob, err)
 	}
 
-	return body.Data.ToDomain(), nil
+	return body.Data.ToDomain(t.gravityUrl, t.client), nil
 }
 
 func (t *topic) AddSchedule(ctx context.Context, schedule Schedule) (string, error) {

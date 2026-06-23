@@ -32,6 +32,9 @@ const (
 )
 
 type Job struct {
+	Completable
+	Failable
+	Returnable
 	Uuid         string
 	Data         []byte
 	Retries      int
@@ -46,6 +49,18 @@ type Job struct {
 	StartedAt    time.Time
 }
 
+type Completable interface {
+	Complete(ctx context.Context, out ...[]byte) error
+}
+
+type Failable interface {
+	Fail(ctx context.Context, reason ...[]byte) error
+}
+
+type Returnable interface {
+	Return(ctx context.Context) error
+}
+
 type Schedule struct {
 	Cron     string
 	Timezone string
@@ -56,18 +71,12 @@ type Schedule struct {
 
 type Gravity interface {
 	Topic(name string) Topic
-
 	Ping(ctx context.Context) error
-
-	CompleteJob(ctx context.Context, job Job, out ...[]byte) error
-	FailJob(ctx context.Context, job Job, reason ...[]byte) error
-	ReturnJob(ctx context.Context, job Job) error
 }
 
 type Topic interface {
 	AddJob(ctx context.Context, data []byte) (Job, error)
 	FindJob(ctx context.Context) (Job, error)
-
 	AddSchedule(ctx context.Context, schedule Schedule) (string, error)
 	RemoveSchedule(ctx context.Context, uuid string) error
 }

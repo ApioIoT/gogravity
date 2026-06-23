@@ -60,21 +60,21 @@ if err := json.Unmarshal(job.Data, &data); err != nil {
 
 #### Complete
 ```golang
-if err := client.CompleteJob(context.Background(), job); err != nil {
+if err := job.Complete(context.Background()); err != nil {
   panic(err)
 } 
 ```
 
 #### Fail
 ```golang
-if err := client.FailJob(context.Background(), job); err != nil {
+if err := job.Fail(context.Background()); err != nil {
   panic(err)
 }
 ```
 
 #### Return
 ```golang
-if err := client.ReturnJob(context.Background(), job); err != nil {
+if err := job.Return(context.Background()); err != nil {
   panic(err)
 } 
 ```

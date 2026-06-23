@@ -62,7 +62,7 @@ func Test(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if err := client.CompleteJob(context.Background(), job); err != nil {
+		if err := job.Complete(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -77,7 +77,7 @@ func Test(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if err := client.FailJob(context.Background(), job); err != nil {
+		if err := job.Fail(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 	})

@@ -1,13 +1,9 @@
 package gogravity
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
-	"net/url"
 )
 
 type jobCompleteRequest struct {
@@ -49,113 +45,6 @@ func (g *gravity) Topic(name string) Topic {
 		gravityUrl: g.url,
 		client:     g.client,
 	}
-}
-
-func (g *gravity) CompleteJob(ctx context.Context, job Job, out ...[]byte) error {
-	u, err := url.JoinPath(g.url, "jobs", job.Uuid, "complete")
-	if err != nil {
-		return errors.Join(ErrCompleteJob, err)
-	}
-
-	var bodyReader io.Reader
-	if len(out) > 0 {
-		body := jobCompleteRequest{
-			Output: out[0],
-		}
-
-		b, err := json.Marshal(body)
-		if err != nil {
-			return errors.Join(ErrCompleteJob, err)
-		}
-
-		bodyReader = bytes.NewReader(b)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, u, bodyReader)
-	if err != nil {
-		return errors.Join(ErrCompleteJob, err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := g.client.Do(req)
-	if err != nil {
-		return errors.Join(ErrCompleteJob, err)
-	}
-	//nolint:errcheck
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 400 {
-		return buildError(resp.Body, ErrCompleteJob)
-	}
-
-	return nil
-}
-
-func (g *gravity) FailJob(ctx context.Context, job Job, reason ...[]byte) error {
-	u, err := url.JoinPath(g.url, "jobs", job.Uuid, "fail")
-	if err != nil {
-		return errors.Join(ErrFailJob, err)
-	}
-
-	var bodyReader io.Reader
-	if len(reason) > 0 {
-		body := jobFailRequest{
-			Error: reason[0],
-		}
-
-		b, err := json.Marshal(body)
-		if err != nil {
-			return errors.Join(ErrCompleteJob, err)
-		}
-
-		bodyReader = bytes.NewReader(b)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, u, bodyReader)
-	if err != nil {
-		return errors.Join(ErrFailJob, err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := g.client.Do(req)
-	if err != nil {
-		return errors.Join(ErrFailJob, err)
-	}
-	//nolint:errcheck
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 400 {
-		return buildError(resp.Body, ErrFailJob)
-	}
-
-	return nil
-}
-
-func (g *gravity) ReturnJob(ctx context.Context, job Job) error {
-	u, err := url.JoinPath(g.url, "jobs", job.Uuid, "return")
-	if err != nil {
-		return errors.Join(ErrReturnJob, err)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, u, nil)
-	if err != nil {
-		return errors.Join(ErrReturnJob, err)
-	}
-
-	resp, err := g.client.Do(req)
-	if err != nil {
-		return errors.Join(ErrReturnJob, err)
-	}
-	//nolint:errcheck
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 400 {
-		return buildError(req.Body, ErrReturnJob)
-	}
-
-	return nil
 }
 
 type Config struct {
