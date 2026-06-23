@@ -16,137 +16,107 @@ const (
 	GRAVITY_TOPIC = "first-topic"
 )
 
-type payload struct {
+type jobData struct {
 	Message string `json:"message"`
 }
 
-func TestPing(t *testing.T) {
+func Test(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
 	client := gogravity.New(gogravity.Config{Uri: GRAVITY_URL})
+	topic := client.Topic(GRAVITY_TOPIC)
 
-	if err := client.Ping(ctx); err != nil {
-		t.Fatal(err)
-	}
-}
+	t.Run("Ping", func(t *testing.T) {
+		if err := client.Ping(ctx); err != nil {
+			t.Fatal(err)
+		}
+	})
 
-func TestEnqueue(t *testing.T) {
-	ctx := context.Background()
-	client := gogravity.New(gogravity.Config{Uri: GRAVITY_URL})
-
-	topic, err := client.Topic(ctx, GRAVITY_TOPIC)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := topic.Enqueue(ctx, payload{Message: "Job for complete"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := topic.Enqueue(ctx, payload{Message: "Job for fail"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := topic.Enqueue(ctx, payload{Message: "Job for read"}); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestComplete(t *testing.T) {
-	ctx := context.Background()
-	client := gogravity.New(gogravity.Config{Uri: GRAVITY_URL})
-
-	topic, err := client.Topic(ctx, GRAVITY_TOPIC, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	job, err := topic.TryDequeue(ctx)
-	if err != nil {
-		if errors.Is(err, gogravity.ErrNoJob) {
-			return
+	t.Run("Enqueue", func(t *testing.T) {
+		jobs := []jobData{
+			{Message: "Job for complete"},
+			{Message: "Job for fail"},
+			{Message: "Job for read"},
 		}
 
-		t.Fatal(err)
-	}
+		for _, job := range jobs {
+			b, err := json.Marshal(job)
+			if err != nil {
+				t.Fatal(err)
+			}
 
-	if err := client.Complete(ctx, job); err != nil {
-		t.Fatal(err)
-	}
-}
+			if _, err := topic.Enqueue(context.Background(), b); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
 
-func TestFail(t *testing.T) {
-	ctx := context.Background()
-	client := gogravity.New(gogravity.Config{Uri: GRAVITY_URL})
+	t.Run("Complete", func(t *testing.T) {
+		job, err := topic.TryDequeue(context.Background())
+		if err != nil {
+			if errors.Is(err, gogravity.ErrNoJob) {
+				return
+			}
 
-	topic, err := client.Topic(ctx, GRAVITY_TOPIC)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	job, err := topic.TryDequeue(ctx)
-	if err != nil {
-		if errors.Is(err, gogravity.ErrNoJob) {
-			return
+			t.Fatal(err)
 		}
 
-		t.Fatal(err)
-	}
-
-	if err := client.Fail(ctx, job); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestTryDequeue(t *testing.T) {
-	ctx := context.Background()
-	client := gogravity.New(gogravity.Config{Uri: GRAVITY_URL})
-
-	topic, err := client.Topic(ctx, GRAVITY_TOPIC)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	job, err := topic.TryDequeue(ctx)
-	if err != nil {
-		if errors.Is(err, gogravity.ErrNoJob) {
-			return
+		if err := client.Complete(context.Background(), job); err != nil {
+			t.Fatal(err)
 		}
-		t.Fatal(err)
-	}
+	})
 
-	var data payload
-	if err := json.Unmarshal(job.Data, &data); err != nil {
-		t.Fatal(err)
-	}
+	t.Run("Fail", func(t *testing.T) {
+		job, err := topic.TryDequeue(context.Background())
+		if err != nil {
+			if errors.Is(err, gogravity.ErrNoJob) {
+				return
+			}
 
-	if !strings.HasPrefix(data.Message, "Job") {
-		t.Fatal("Invalid read data")
-	}
-}
+			t.Fatal(err)
+		}
 
-func TestSchedule(t *testing.T) {
-	ctx := context.Background()
-	client := gogravity.New(gogravity.Config{Uri: GRAVITY_URL})
+		if err := client.Fail(context.Background(), job); err != nil {
+			t.Fatal(err)
+		}
+	})
 
-	topic, err := client.Topic(ctx, GRAVITY_TOPIC)
-	if err != nil {
-		t.Fatal(err)
-	}
+	t.Run("TryDequeue", func(t *testing.T) {
+		job, err := topic.TryDequeue(context.Background())
+		if err != nil {
+			if errors.Is(err, gogravity.ErrNoJob) {
+				return
+			}
+			t.Fatal(err)
+		}
 
-	schedule := gogravity.Schedule{
-		Cron:     "*/5 * * * * *",
-		Timezone: "Europe/Rome",
-		Active:   true,
-		Once:     false,
-		Delay:    0,
-	}
+		var data jobData
+		if err := json.Unmarshal(job.Data, &data); err != nil {
+			t.Fatal(err)
+		}
 
-	scheduleUuid, err := topic.AddSchedule(ctx, schedule)
-	if err != nil {
-		t.Fatal(err)
-	}
+		if !strings.HasPrefix(data.Message, "Job") {
+			t.Fatal("Invalid read data")
+		}
+	})
 
-	if err := topic.RemoveSchedule(ctx, scheduleUuid); err != nil {
-		t.Fatal(err)
-	}
+	t.Run("Schedule", func(t *testing.T) {
+		schedule := gogravity.Schedule{
+			Cron:     "*/5 * * * * *",
+			Timezone: "Europe/Rome",
+			Active:   true,
+			Once:     false,
+			Delay:    0,
+		}
+
+		scheduleUuid, err := topic.AddSchedule(context.Background(), schedule)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if err := topic.RemoveSchedule(context.Background(), scheduleUuid); err != nil {
+			t.Fatal(err)
+		}
+	})
 }

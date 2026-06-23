@@ -11,27 +11,32 @@ go get github.com/ApioIoT/gogravity/v2
 ```golang
 import "github.com/ApioIoT/gogravity/v2"
 
+// Create client
 client := gogravity.New(gogravity.Config{Uri: "your-gravity-uri"})
+
+// Test connectivity
 if err := client.Ping(context.Background()); err != nil {
   panic(err)
 }
-```
 
-#### Topic
-```golang
-topic, err := client.Topic(context.Background(), "project.resource.action")
-if err != nil {
-  panic(err)
-}
+// Get topic resource
+topic := client.Topic("your-topic")
 ```
 
 #### Enqueue
 ```golang
-type Payload struct {
+type Data struct {
   Message string `json:"message"`
 }
 
-job, err := topic.Enqueue(context.Background(), Payload{ Message: "ciao" })
+data := Data{Message: "ciao"}
+
+b, err := json.Marshal(data)
+if err != nil {
+  panic(err)
+}
+
+job, err := topic.Enqueue(context.Background(), b)
 if err != nil {
   panic(err)
 }

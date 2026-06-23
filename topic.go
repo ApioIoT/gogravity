@@ -10,7 +10,7 @@ import (
 )
 
 type Topic interface {
-	Enqueue(ctx context.Context, payload any) (Job, error)
+	Enqueue(ctx context.Context, data []byte) (Job, error)
 	TryDequeue(ctx context.Context) (Job, error)
 	AddSchedule(ctx context.Context, schedule Schedule) (string, error)
 	RemoveSchedule(ctx context.Context, uuid string) error
@@ -22,20 +22,14 @@ type topic struct {
 	client     *http.Client
 }
 
-func (t *topic) Enqueue(ctx context.Context, payload any) (Job, error) {
+func (t *topic) Enqueue(ctx context.Context, data []byte) (Job, error) {
 	u, err := url.JoinPath(t.gravityUrl, "topics", t.name, "enqueue")
 	if err != nil {
 		var zero Job
 		return zero, errors.Join(ErrEnqueueJob, err)
 	}
 
-	b, err := json.Marshal(payload)
-	if err != nil {
-		var zero Job
-		return zero, errors.Join(ErrEnqueueJob, err)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(b))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(data))
 	if err != nil {
 		var zero Job
 		return zero, errors.Join(ErrEnqueueJob, err)
@@ -56,7 +50,7 @@ func (t *topic) Enqueue(ctx context.Context, payload any) (Job, error) {
 		return zero, buildError(resp.Body, ErrEnqueueJob)
 	}
 
-	var body apioResponse[job_DTO]
+	var body apioResponse[jobResponse]
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		var zero Job
 		return zero, errors.Join(ErrEnqueueJob, err)
@@ -94,7 +88,7 @@ func (t *topic) TryDequeue(ctx context.Context) (Job, error) {
 		return zero, buildError(resp.Body, ErrTryDequeueJob)
 	}
 
-	var body apioResponse[job_DTO]
+	var body apioResponse[jobResponse]
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		var zero Job
 		return zero, errors.Join(ErrTryDequeueJob, err)
@@ -109,7 +103,7 @@ func (t *topic) AddSchedule(ctx context.Context, schedule Schedule) (string, err
 		return "", errors.Join(ErrAddSchedule, err)
 	}
 
-	b, err := json.Marshal(newScheduleDto(t.name, schedule))
+	b, err := json.Marshal(newScheduleRequest(t.name, schedule))
 	if err != nil {
 		return "", errors.Join(ErrAddSchedule, err)
 	}
@@ -132,12 +126,12 @@ func (t *topic) AddSchedule(ctx context.Context, schedule Schedule) (string, err
 		return "", buildError(resp.Body, ErrAddSchedule)
 	}
 
-	var body apioResponse[schedule_DTO]
+	var body apioResponse[scheduleResponse]
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		return "", errors.Join(ErrAddSchedule, err)
 	}
 
-	return *body.Data.Uuid, nil
+	return body.Data.Uuid, nil
 }
 
 func (t *topic) RemoveSchedule(ctx context.Context, uuid string) error {

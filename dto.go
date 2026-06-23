@@ -14,11 +14,15 @@ type apioResponse[T any] struct {
 	} `json:"error"`
 }
 
-type topicRequest struct {
-	Uuid string `json:"uuid"`
+type jobCompleteRequest struct {
+	Output []byte `json:"out"`
 }
 
-type job_DTO struct {
+type jobFailRequest struct {
+	Error []byte `json:"error"`
+}
+
+type jobResponse struct {
 	Uuid         string          `json:"uuid"`
 	Data         json.RawMessage `json:"data"`
 	Retries      int             `json:"retries"`
@@ -27,13 +31,13 @@ type job_DTO struct {
 	Topic        string          `json:"topic"`
 	Status       string          `json:"status"`
 	WorkflowId   string          `json:"workflowId"`
-	Output       any             `json:"output"`
-	Error        any             `json:"error"`
+	Output       json.RawMessage `json:"output"`
+	Error        json.RawMessage `json:"error"`
 	CompletedAt  time.Time       `json:"completedAt"`
 	StartedAt    time.Time       `json:"startedAt"`
 }
 
-func (j job_DTO) ToDomain() Job {
+func (j jobResponse) ToDomain() Job {
 	var status JobStatus
 	switch j.Status {
 	case "queued":
@@ -66,23 +70,17 @@ func (j job_DTO) ToDomain() Job {
 	}
 }
 
-type jobRequest struct {
-	Output any `json:"out,omitempty"`
-	Error  any `json:"error,omitempty"`
+type scheduleRequest struct {
+	Topic        string `json:"topic"`
+	Cron         string `json:"cron"`
+	CronTimezone string `json:"cronTimezone"`
+	Active       bool   `json:"active"`
+	ScheduleOnce bool   `json:"scheduleOnce"`
+	Delay        int32  `json:"delay"`
 }
 
-type schedule_DTO struct {
-	Uuid         *string `json:"uuid,omitempty"`
-	Topic        string  `json:"topic"`
-	Cron         string  `json:"cron"`
-	CronTimezone string  `json:"cronTimezone"`
-	Active       bool    `json:"active"`
-	ScheduleOnce bool    `json:"scheduleOnce"`
-	Delay        int32   `json:"delay"`
-}
-
-func newScheduleDto(topic string, schedule Schedule) schedule_DTO {
-	return schedule_DTO{
+func newScheduleRequest(topic string, schedule Schedule) scheduleRequest {
+	return scheduleRequest{
 		Topic:        topic,
 		Cron:         schedule.Cron,
 		CronTimezone: schedule.Timezone,
@@ -90,4 +88,14 @@ func newScheduleDto(topic string, schedule Schedule) schedule_DTO {
 		ScheduleOnce: schedule.Once,
 		Delay:        schedule.Delay,
 	}
+}
+
+type scheduleResponse struct {
+	Uuid         string `json:"uuid"`
+	Topic        string `json:"topic"`
+	Cron         string `json:"cron"`
+	CronTimezone string `json:"cronTimezone"`
+	Active       bool   `json:"active"`
+	ScheduleOnce bool   `json:"scheduleOnce"`
+	Delay        int32  `json:"delay"`
 }

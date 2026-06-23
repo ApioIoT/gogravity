@@ -5,15 +5,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 )
 
 type Gravity interface {
 	Ping(ctx context.Context) error
-	Topic(ctx context.Context, name string, createIfNotExist ...bool) (Topic, error)
-	Complete(ctx context.Context, job Job, out ...any) error
-	Fail(ctx context.Context, job Job, reason ...any) error
+	Topic(name string) Topic
+	Complete(ctx context.Context, job Job, out ...[]byte) error
+	Fail(ctx context.Context, job Job, reason ...[]byte) error
 	Return(ctx context.Context, job Job) error
 }
 
@@ -42,69 +43,35 @@ func (g *gravity) Ping(ctx context.Context) error {
 	return nil
 }
 
-func (g *gravity) createTopic(ctx context.Context, name string) error {
-	u, err := url.JoinPath(g.url, "topics")
-	if err != nil {
-		return errors.Join(ErrCreateTopic, err)
-	}
-
-	body, err := json.Marshal(topicRequest{Uuid: name})
-	if err != nil {
-		return errors.Join(ErrCreateTopic, err)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(body))
-	if err != nil {
-		return errors.Join(ErrCreateTopic, err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := g.client.Do(req)
-	if err != nil {
-		return errors.Join(ErrCreateTopic, err)
-	}
-	//nolint:errcheck
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 400 && resp.StatusCode != 409 {
-		return buildError(resp.Body, ErrCreateTopic)
-	}
-
-	return nil
-}
-
-func (g *gravity) Topic(ctx context.Context, name string, createIfNotExist ...bool) (Topic, error) {
-	if len(createIfNotExist) == 0 || createIfNotExist[0] {
-		if err := g.createTopic(ctx, name); err != nil {
-			return nil, err
-		}
-	}
-
+func (g *gravity) Topic(name string) Topic {
 	return &topic{
 		name:       name,
 		gravityUrl: g.url,
 		client:     g.client,
-	}, nil
+	}
 }
 
-func (g *gravity) Complete(ctx context.Context, job Job, out ...any) error {
+func (g *gravity) Complete(ctx context.Context, job Job, out ...[]byte) error {
 	u, err := url.JoinPath(g.url, "jobs", job.Uuid, "complete")
 	if err != nil {
 		return errors.Join(ErrCompleteJob, err)
 	}
 
-	var body jobRequest
+	var bodyReader io.Reader
 	if len(out) > 0 {
-		body.Output = out[0]
+		body := jobCompleteRequest{
+			Output: out[0],
+		}
+
+		b, err := json.Marshal(body)
+		if err != nil {
+			return errors.Join(ErrCompleteJob, err)
+		}
+
+		bodyReader = bytes.NewReader(b)
 	}
 
-	jBody, err := json.Marshal(body)
-	if err != nil {
-		return errors.Join(ErrCompleteJob, err)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, u, bytes.NewReader(jBody))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, u, bodyReader)
 	if err != nil {
 		return errors.Join(ErrCompleteJob, err)
 	}
@@ -125,23 +92,27 @@ func (g *gravity) Complete(ctx context.Context, job Job, out ...any) error {
 	return nil
 }
 
-func (g *gravity) Fail(ctx context.Context, job Job, reason ...any) error {
+func (g *gravity) Fail(ctx context.Context, job Job, reason ...[]byte) error {
 	u, err := url.JoinPath(g.url, "jobs", job.Uuid, "fail")
 	if err != nil {
 		return errors.Join(ErrFailJob, err)
 	}
 
-	var body jobRequest
+	var bodyReader io.Reader
 	if len(reason) > 0 {
-		body.Error = reason[0]
+		body := jobFailRequest{
+			Error: reason[0],
+		}
+
+		b, err := json.Marshal(body)
+		if err != nil {
+			return errors.Join(ErrCompleteJob, err)
+		}
+
+		bodyReader = bytes.NewReader(b)
 	}
 
-	jBody, err := json.Marshal(body)
-	if err != nil {
-		return errors.Join(ErrFailJob, err)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, u, bytes.NewReader(jBody))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, u, bodyReader)
 	if err != nil {
 		return errors.Join(ErrFailJob, err)
 	}
