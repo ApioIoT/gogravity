@@ -10,12 +10,12 @@ import (
 	"net/url"
 )
 
-type Gravity interface {
-	Ping(ctx context.Context) error
-	Topic(name string) Topic
-	Complete(ctx context.Context, job Job, out ...[]byte) error
-	Fail(ctx context.Context, job Job, reason ...[]byte) error
-	Return(ctx context.Context, job Job) error
+type jobCompleteRequest struct {
+	Output []byte `json:"out"`
+}
+
+type jobFailRequest struct {
+	Error []byte `json:"error"`
 }
 
 type gravity struct {
