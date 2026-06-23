@@ -51,7 +51,7 @@ func (g *gravity) Topic(name string) Topic {
 	}
 }
 
-func (g *gravity) Complete(ctx context.Context, job Job, out ...[]byte) error {
+func (g *gravity) CompleteJob(ctx context.Context, job Job, out ...[]byte) error {
 	u, err := url.JoinPath(g.url, "jobs", job.Uuid, "complete")
 	if err != nil {
 		return errors.Join(ErrCompleteJob, err)
@@ -92,7 +92,7 @@ func (g *gravity) Complete(ctx context.Context, job Job, out ...[]byte) error {
 	return nil
 }
 
-func (g *gravity) Fail(ctx context.Context, job Job, reason ...[]byte) error {
+func (g *gravity) FailJob(ctx context.Context, job Job, reason ...[]byte) error {
 	u, err := url.JoinPath(g.url, "jobs", job.Uuid, "fail")
 	if err != nil {
 		return errors.Join(ErrFailJob, err)
@@ -133,7 +133,7 @@ func (g *gravity) Fail(ctx context.Context, job Job, reason ...[]byte) error {
 	return nil
 }
 
-func (g *gravity) Return(ctx context.Context, job Job) error {
+func (g *gravity) ReturnJob(ctx context.Context, job Job) error {
 	u, err := url.JoinPath(g.url, "jobs", job.Uuid, "return")
 	if err != nil {
 		return errors.Join(ErrReturnJob, err)

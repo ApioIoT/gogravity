@@ -33,7 +33,7 @@ func Test(t *testing.T) {
 		}
 	})
 
-	t.Run("Enqueue", func(t *testing.T) {
+	t.Run("AddJob", func(t *testing.T) {
 		jobs := []jobData{
 			{Message: "Job for complete"},
 			{Message: "Job for fail"},
@@ -46,14 +46,14 @@ func Test(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if _, err := topic.Enqueue(context.Background(), b); err != nil {
+			if _, err := topic.AddJob(context.Background(), b); err != nil {
 				t.Fatal(err)
 			}
 		}
 	})
 
 	t.Run("Complete", func(t *testing.T) {
-		job, err := topic.TryDequeue(context.Background())
+		job, err := topic.FindJob(context.Background())
 		if err != nil {
 			if errors.Is(err, gogravity.ErrNoJob) {
 				return
@@ -62,13 +62,13 @@ func Test(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if err := client.Complete(context.Background(), job); err != nil {
+		if err := client.CompleteJob(context.Background(), job); err != nil {
 			t.Fatal(err)
 		}
 	})
 
 	t.Run("Fail", func(t *testing.T) {
-		job, err := topic.TryDequeue(context.Background())
+		job, err := topic.FindJob(context.Background())
 		if err != nil {
 			if errors.Is(err, gogravity.ErrNoJob) {
 				return
@@ -77,13 +77,13 @@ func Test(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if err := client.Fail(context.Background(), job); err != nil {
+		if err := client.FailJob(context.Background(), job); err != nil {
 			t.Fatal(err)
 		}
 	})
 
-	t.Run("TryDequeue", func(t *testing.T) {
-		job, err := topic.TryDequeue(context.Background())
+	t.Run("FindJob", func(t *testing.T) {
+		job, err := topic.FindJob(context.Background())
 		if err != nil {
 			if errors.Is(err, gogravity.ErrNoJob) {
 				return

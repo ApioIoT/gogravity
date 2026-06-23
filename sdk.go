@@ -7,13 +7,15 @@ import (
 )
 
 var (
-	ErrPing           = errors.New("gravity: ping error")
-	ErrCompleteJob    = errors.New("gravity: complete job error")
-	ErrFailJob        = errors.New("gravity: fail job error")
-	ErrReturnJob      = errors.New("gravity: return job error")
-	ErrEnqueueJob     = errors.New("gravity: enqueue job error")
-	ErrTryDequeueJob  = errors.New("gravity: try dequeue job error")
-	ErrNoJob          = errors.New("gravity: no job")
+	ErrPing        = errors.New("gravity: ping error")
+	ErrCompleteJob = errors.New("gravity: complete job error")
+	ErrFailJob     = errors.New("gravity: fail job error")
+	ErrReturnJob   = errors.New("gravity: return job error")
+
+	ErrAddJob  = errors.New("gravity: add job error")
+	ErrFindJob = errors.New("gravity: find job error")
+	ErrNoJob   = errors.New("gravity: no job")
+
 	ErrAddSchedule    = errors.New("gravity: add schedule error")
 	ErrRemoveSchedule = errors.New("gravity: remove schedule error")
 )
@@ -49,20 +51,23 @@ type Schedule struct {
 	Timezone string
 	Active   bool
 	Once     bool
-	Delay    int32
+	Delay    time.Duration
 }
 
 type Gravity interface {
 	Topic(name string) Topic
+
 	Ping(ctx context.Context) error
-	Complete(ctx context.Context, job Job, out ...[]byte) error
-	Fail(ctx context.Context, job Job, reason ...[]byte) error
-	Return(ctx context.Context, job Job) error
+
+	CompleteJob(ctx context.Context, job Job, out ...[]byte) error
+	FailJob(ctx context.Context, job Job, reason ...[]byte) error
+	ReturnJob(ctx context.Context, job Job) error
 }
 
 type Topic interface {
-	Enqueue(ctx context.Context, data []byte) (Job, error)
-	TryDequeue(ctx context.Context) (Job, error)
+	AddJob(ctx context.Context, data []byte) (Job, error)
+	FindJob(ctx context.Context) (Job, error)
+
 	AddSchedule(ctx context.Context, schedule Schedule) (string, error)
 	RemoveSchedule(ctx context.Context, uuid string) error
 }

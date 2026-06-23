@@ -23,7 +23,7 @@ if err := client.Ping(context.Background()); err != nil {
 topic := client.Topic("your-topic")
 ```
 
-#### Enqueue
+#### AddJob
 ```golang
 type Data struct {
   Message string `json:"message"`
@@ -36,15 +36,15 @@ if err != nil {
   panic(err)
 }
 
-job, err := topic.Enqueue(context.Background(), b)
+job, err := topic.AddJob(context.Background(), b)
 if err != nil {
   panic(err)
 }
 ```
 
-#### Dequeue
+#### FindJob
 ```golang
-job, err := topic.TryDequeue(context.Background())
+job, err := topic.FindJob(context.Background())
 if err != nil {
   if errors.Is(err, gogravity.ErrNoJob) {
     return
@@ -60,21 +60,21 @@ if err := json.Unmarshal(job.Data, &data); err != nil {
 
 #### Complete
 ```golang
-if err := client.Complete(context.Background(), job); err != nil {
+if err := client.CompleteJob(context.Background(), job); err != nil {
   panic(err)
 } 
 ```
 
 #### Fail
 ```golang
-if err := client.Fail(context.Background(), job); err != nil {
+if err := client.FailJob(context.Background(), job); err != nil {
   panic(err)
 }
 ```
 
 #### Return
 ```golang
-if err := client.Return(context.Background(), job); err != nil {
+if err := client.ReturnJob(context.Background(), job); err != nil {
   panic(err)
 } 
 ```

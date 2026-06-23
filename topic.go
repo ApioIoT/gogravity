@@ -64,7 +64,7 @@ type scheduleRequest struct {
 	CronTimezone string `json:"cronTimezone"`
 	Active       bool   `json:"active"`
 	ScheduleOnce bool   `json:"scheduleOnce"`
-	Delay        int32  `json:"delay"`
+	Delay        int64  `json:"delay"`
 }
 
 func newScheduleRequest(topic string, schedule Schedule) scheduleRequest {
@@ -74,7 +74,7 @@ func newScheduleRequest(topic string, schedule Schedule) scheduleRequest {
 		CronTimezone: schedule.Timezone,
 		Active:       schedule.Active,
 		ScheduleOnce: schedule.Once,
-		Delay:        schedule.Delay,
+		Delay:        int64(time.Duration(schedule.Delay) * time.Millisecond),
 	}
 }
 
@@ -94,17 +94,17 @@ type topic struct {
 	client     *http.Client
 }
 
-func (t *topic) Enqueue(ctx context.Context, data []byte) (Job, error) {
+func (t *topic) AddJob(ctx context.Context, data []byte) (Job, error) {
 	u, err := url.JoinPath(t.gravityUrl, "topics", t.name, "enqueue")
 	if err != nil {
 		var zero Job
-		return zero, errors.Join(ErrEnqueueJob, err)
+		return zero, errors.Join(ErrAddJob, err)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(data))
 	if err != nil {
 		var zero Job
-		return zero, errors.Join(ErrEnqueueJob, err)
+		return zero, errors.Join(ErrAddJob, err)
 	}
 
 	req.Header.Set("Content-Type", "application/json")
@@ -112,42 +112,42 @@ func (t *topic) Enqueue(ctx context.Context, data []byte) (Job, error) {
 	resp, err := t.client.Do(req)
 	if err != nil {
 		var zero Job
-		return zero, errors.Join(ErrEnqueueJob, err)
+		return zero, errors.Join(ErrAddJob, err)
 	}
 	//nolint:errcheck
 	defer resp.Body.Close()
 
 	if resp.StatusCode >= 400 {
 		var zero Job
-		return zero, buildError(resp.Body, ErrEnqueueJob)
+		return zero, buildError(resp.Body, ErrAddJob)
 	}
 
 	var body apioResponse[jobResponse]
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		var zero Job
-		return zero, errors.Join(ErrEnqueueJob, err)
+		return zero, errors.Join(ErrAddJob, err)
 	}
 
 	return body.Data.ToDomain(), nil
 }
 
-func (t *topic) TryDequeue(ctx context.Context) (Job, error) {
+func (t *topic) FindJob(ctx context.Context) (Job, error) {
 	u, err := url.JoinPath(t.gravityUrl, "topics", t.name, "dequeue")
 	if err != nil {
 		var zero Job
-		return zero, errors.Join(ErrTryDequeueJob, err)
+		return zero, errors.Join(ErrFindJob, err)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, nil)
 	if err != nil {
 		var zero Job
-		return zero, errors.Join(ErrTryDequeueJob, err)
+		return zero, errors.Join(ErrFindJob, err)
 	}
 
 	resp, err := t.client.Do(req)
 	if err != nil {
 		var zero Job
-		return zero, errors.Join(ErrTryDequeueJob, err)
+		return zero, errors.Join(ErrFindJob, err)
 	}
 	//nolint:errcheck
 	defer resp.Body.Close()
@@ -157,13 +157,13 @@ func (t *topic) TryDequeue(ctx context.Context) (Job, error) {
 		if resp.StatusCode == 404 {
 			return zero, ErrNoJob
 		}
-		return zero, buildError(resp.Body, ErrTryDequeueJob)
+		return zero, buildError(resp.Body, ErrFindJob)
 	}
 
 	var body apioResponse[jobResponse]
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		var zero Job
-		return zero, errors.Join(ErrTryDequeueJob, err)
+		return zero, errors.Join(ErrFindJob, err)
 	}
 
 	return body.Data.ToDomain(), nil
