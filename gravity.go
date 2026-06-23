@@ -187,9 +187,13 @@ func (g *gravity) Return(ctx context.Context, job Job) error {
 	return nil
 }
 
-func New(uri string) Gravity {
+type Config struct {
+	Uri string
+}
+
+func New(config Config) Gravity {
 	return &gravity{
-		url:    uri,
+		url:    config.Uri,
 		client: &http.Client{},
 	}
 }

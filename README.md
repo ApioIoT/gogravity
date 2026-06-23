@@ -4,12 +4,14 @@ An SDK for work with [Apio Gravity](https://gitlab.com/apio-private/apio-gravity
 
 #### Install
 ```bash
-go get github.com/ApioIoT/gogravity
+go get github.com/ApioIoT/gogravity/v2
 ```
 
 #### Connect
 ```golang
-client := New("your-gravity-uri")
+import "github.com/ApioIoT/gogravity/v2"
+
+client := gogravity.New(gogravity.Config{Uri: "your-gravity-uri"})
 if err := client.Ping(context.Background()); err != nil {
   panic(err)
 }

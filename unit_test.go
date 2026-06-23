@@ -1,4 +1,4 @@
-package gogravity
+package gogravity_test
 
 import (
 	"context"
@@ -6,10 +6,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ApioIoT/gogravity/v2"
 )
 
 const (
-	GRAVITY_URL   = "http://localhost:10005"
+	GRAVITY_URL   = "http://localhost:7001"
 	GRAVITY_TOPIC = "first-topic"
 )
 
@@ -17,7 +19,7 @@ func TestPing(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	client := New(GRAVITY_URL)
+	client := gogravity.New(gogravity.Config{Uri: GRAVITY_URL})
 
 	if err := client.Ping(ctx); err != nil {
 		t.Fatal(err)
@@ -26,7 +28,7 @@ func TestPing(t *testing.T) {
 
 func TestEnqueue(t *testing.T) {
 	ctx := context.Background()
-	client := New(GRAVITY_URL)
+	client := gogravity.New(gogravity.Config{Uri: GRAVITY_URL})
 
 	topic, err := client.Topic(ctx, GRAVITY_TOPIC)
 	if err != nil {
@@ -50,7 +52,7 @@ func TestEnqueue(t *testing.T) {
 
 func TestComplete(t *testing.T) {
 	ctx := context.Background()
-	client := New(GRAVITY_URL)
+	client := gogravity.New(gogravity.Config{Uri: GRAVITY_URL})
 
 	topic, err := client.Topic(ctx, GRAVITY_TOPIC, true)
 	if err != nil {
@@ -59,7 +61,7 @@ func TestComplete(t *testing.T) {
 
 	job, err := topic.Dequeue(ctx)
 	if err != nil {
-		if errors.Is(err, ErrNoJob) {
+		if errors.Is(err, gogravity.ErrNoJob) {
 			return
 		}
 
@@ -73,7 +75,7 @@ func TestComplete(t *testing.T) {
 
 func TestFail(t *testing.T) {
 	ctx := context.Background()
-	client := New(GRAVITY_URL)
+	client := gogravity.New(gogravity.Config{Uri: GRAVITY_URL})
 
 	topic, err := client.Topic(ctx, GRAVITY_TOPIC)
 	if err != nil {
@@ -82,7 +84,7 @@ func TestFail(t *testing.T) {
 
 	job, err := topic.Dequeue(ctx)
 	if err != nil {
-		if errors.Is(err, ErrNoJob) {
+		if errors.Is(err, gogravity.ErrNoJob) {
 			return
 		}
 
@@ -96,7 +98,7 @@ func TestFail(t *testing.T) {
 
 func TestTryDequeue(t *testing.T) {
 	ctx := context.Background()
-	client := New(GRAVITY_URL)
+	client := gogravity.New(gogravity.Config{Uri: GRAVITY_URL})
 
 	topic, err := client.Topic(ctx, GRAVITY_TOPIC)
 	if err != nil {
@@ -105,7 +107,7 @@ func TestTryDequeue(t *testing.T) {
 
 	job, err := topic.Dequeue(ctx)
 	if err != nil {
-		if errors.Is(err, ErrNoJob) {
+		if errors.Is(err, gogravity.ErrNoJob) {
 			return
 		}
 
@@ -129,14 +131,14 @@ func TestTryDequeue(t *testing.T) {
 
 func TestSchedule(t *testing.T) {
 	ctx := context.Background()
-	client := New(GRAVITY_URL)
+	client := gogravity.New(gogravity.Config{Uri: GRAVITY_URL})
 
 	topic, err := client.Topic(ctx, GRAVITY_TOPIC)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	schedule := Schedule{
+	schedule := gogravity.Schedule{
 		Cron:     "*/5 * * * * *",
 		Timezone: "Europe/Rome",
 		Active:   true,
