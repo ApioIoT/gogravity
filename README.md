@@ -40,7 +40,15 @@ if err != nil {
 #### Dequeue
 ```golang
 job, err := topic.TryDequeue(context.Background())
-if err != nil && !errors.Is(err, gogravity.ErrNoJob) {
+if err != nil {
+  if errors.Is(err, gogravity.ErrNoJob) {
+    return
+  }
+  panic(err)
+}
+
+var data yourType
+if err := json.Unmarshal(job.Data, &data); err != nil {
   panic(err)
 }
 ```

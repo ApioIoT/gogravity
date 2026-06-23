@@ -15,7 +15,7 @@ const (
 
 type Job struct {
 	Uuid         string
-	Data         any
+	Data         []byte
 	Retries      int
 	Priority     int
 	BackoffUntil string

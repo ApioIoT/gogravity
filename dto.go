@@ -1,6 +1,7 @@
 package gogravity
 
 import (
+	"encoding/json"
 	"time"
 )
 
@@ -18,18 +19,18 @@ type topicRequest struct {
 }
 
 type job_DTO struct {
-	Uuid         string    `json:"uuid"`
-	Data         any       `json:"data"`
-	Retries      int       `json:"retries"`
-	Priority     int       `json:"priority"`
-	BackoffUntil string    `json:"backoffUntil"`
-	Topic        string    `json:"topic"`
-	Status       string    `json:"status"`
-	WorkflowId   string    `json:"workflowId"`
-	Output       any       `json:"output"`
-	Error        any       `json:"error"`
-	CompletedAt  time.Time `json:"completedAt"`
-	StartedAt    time.Time `json:"startedAt"`
+	Uuid         string          `json:"uuid"`
+	Data         json.RawMessage `json:"data"`
+	Retries      int             `json:"retries"`
+	Priority     int             `json:"priority"`
+	BackoffUntil string          `json:"backoffUntil"`
+	Topic        string          `json:"topic"`
+	Status       string          `json:"status"`
+	WorkflowId   string          `json:"workflowId"`
+	Output       any             `json:"output"`
+	Error        any             `json:"error"`
+	CompletedAt  time.Time       `json:"completedAt"`
+	StartedAt    time.Time       `json:"startedAt"`
 }
 
 func (j job_DTO) ToDomain() Job {

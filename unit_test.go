@@ -2,6 +2,7 @@ package gogravity_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -14,6 +15,10 @@ const (
 	GRAVITY_URL   = "http://localhost:7001"
 	GRAVITY_TOPIC = "first-topic"
 )
+
+type payload struct {
+	Message string `json:"message"`
+}
 
 func TestPing(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -33,10 +38,6 @@ func TestEnqueue(t *testing.T) {
 	topic, err := client.Topic(ctx, GRAVITY_TOPIC)
 	if err != nil {
 		t.Fatal(err)
-	}
-
-	type payload struct {
-		Message string `json:"message"`
 	}
 
 	if _, err := topic.Enqueue(ctx, payload{Message: "Job for complete"}); err != nil {
@@ -110,21 +111,15 @@ func TestTryDequeue(t *testing.T) {
 		if errors.Is(err, gogravity.ErrNoJob) {
 			return
 		}
-
 		t.Fatal(err)
 	}
 
-	data, ok := job.Data.(map[string]any)
-	if !ok {
-		t.Fatal("Can't cast response")
+	var data payload
+	if err := json.Unmarshal(job.Data, &data); err != nil {
+		t.Fatal(err)
 	}
 
-	message, ok := data["message"].(string)
-	if !ok {
-		t.Fatal("Can't cast response")
-	}
-
-	if !strings.HasPrefix(message, "Job") {
+	if !strings.HasPrefix(data.Message, "Job") {
 		t.Fatal("Invalid read data")
 	}
 }
