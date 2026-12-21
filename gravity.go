@@ -2,16 +2,25 @@ package gogravity
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"time"
 )
 
+// DefaultTimeout is the HTTP timeout used when Config.Timeout is zero.
+const DefaultTimeout = 30 * time.Second
+
 type jobCompleteRequest struct {
-	Output []byte `json:"out"`
+	Output json.RawMessage `json:"output"`
 }
 
 type jobFailRequest struct {
-	Error []byte `json:"error"`
+	Error json.RawMessage `json:"error"`
+}
+
+type jobReturnRequest struct {
+	BackoffUntil string `json:"backoffUntil"`
 }
 
 type gravity struct {
@@ -49,11 +58,20 @@ func (g *gravity) Topic(name string) Topic {
 
 type Config struct {
 	Uri string
+	// Timeout limits the whole duration of each HTTP call, including reading the
+	// response. Zero means DefaultTimeout, a negative value disables the timeout.
+	// A shorter deadline on the context passed to a method still applies.
+	Timeout time.Duration
 }
 
 func New(config Config) Gravity {
+	timeout := config.Timeout
+	if timeout == 0 {
+		timeout = DefaultTimeout
+	}
+
 	return &gravity{
 		url:    config.Uri,
-		client: &http.Client{},
+		client: &http.Client{Timeout: max(timeout, 0)},
 	}
 }

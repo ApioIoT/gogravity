@@ -64,22 +64,28 @@ func (j jobResponse) ToDomain(url string, client *http.Client) Job {
 }
 
 type scheduleRequest struct {
-	Topic        string `json:"topic"`
-	Cron         string `json:"cron"`
-	CronTimezone string `json:"cronTimezone"`
-	Active       bool   `json:"active"`
-	ScheduleOnce bool   `json:"scheduleOnce"`
-	Delay        int64  `json:"delay"`
+	Uuid         string          `json:"uuid,omitempty"`
+	Description  string          `json:"description,omitempty"`
+	Topic        string          `json:"topic"`
+	Cron         string          `json:"cron"`
+	CronTimezone string          `json:"cronTimezone"`
+	Active       bool            `json:"active"`
+	ScheduleOnce bool            `json:"scheduleOnce"`
+	Delay        int64           `json:"delay"`
+	Input        json.RawMessage `json:"input,omitempty"`
 }
 
 func newScheduleRequest(topic string, schedule Schedule) scheduleRequest {
 	return scheduleRequest{
+		Uuid:         schedule.Uuid,
+		Description:  schedule.Description,
 		Topic:        topic,
 		Cron:         schedule.Cron,
 		CronTimezone: schedule.Timezone,
 		Active:       schedule.Active,
 		ScheduleOnce: schedule.Once,
-		Delay:        int64(time.Duration(schedule.Delay) * time.Millisecond),
+		Delay:        schedule.Delay.Milliseconds(),
+		Input:        schedule.Input,
 	}
 }
 
@@ -90,7 +96,7 @@ type scheduleResponse struct {
 	CronTimezone string `json:"cronTimezone"`
 	Active       bool   `json:"active"`
 	ScheduleOnce bool   `json:"scheduleOnce"`
-	Delay        int32  `json:"delay"`
+	Delay        int64  `json:"delay"`
 }
 
 type topic struct {

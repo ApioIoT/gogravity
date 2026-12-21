@@ -10,6 +10,11 @@ import (
 	"net/url"
 )
 
+// backoffLayout is the format of JavaScript's Date.toISOString(). Gravity stores
+// backoffUntil as a string and compares it alphabetically with the current date in
+// that format, so the value must be in UTC and always have three decimal digits.
+const backoffLayout = "2006-01-02T15:04:05.000Z"
+
 type baseJob struct {
 	jobUuid    string
 	client     *http.Client
@@ -23,7 +28,7 @@ func (b *baseJob) Complete(ctx context.Context, out ...[]byte) error {
 	}
 
 	var bodyReader io.Reader
-	if len(out) > 0 {
+	if len(out) > 0 && len(out[0]) > 0 {
 		body := jobCompleteRequest{
 			Output: out[0],
 		}
@@ -64,14 +69,14 @@ func (b *baseJob) Fail(ctx context.Context, reason ...[]byte) error {
 	}
 
 	var bodyReader io.Reader
-	if len(reason) > 0 {
+	if len(reason) > 0 && len(reason[0]) > 0 {
 		body := jobFailRequest{
 			Error: reason[0],
 		}
 
 		b, err := json.Marshal(body)
 		if err != nil {
-			return errors.Join(ErrCompleteJob, err)
+			return errors.Join(ErrFailJob, err)
 		}
 
 		bodyReader = bytes.NewReader(b)
@@ -98,16 +103,32 @@ func (b *baseJob) Fail(ctx context.Context, reason ...[]byte) error {
 	return nil
 }
 
-func (b *baseJob) Return(ctx context.Context) error {
+func (b *baseJob) Return(ctx context.Context, options ...ReturnOptions) error {
 	u, err := url.JoinPath(b.gravityUrl, "jobs", b.jobUuid, "return")
 	if err != nil {
 		return errors.Join(ErrReturnJob, err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, u, nil)
+	var bodyReader io.Reader
+	if len(options) > 0 && !options[0].BackoffUntil.IsZero() {
+		body := jobReturnRequest{
+			BackoffUntil: options[0].BackoffUntil.UTC().Format(backoffLayout),
+		}
+
+		b, err := json.Marshal(body)
+		if err != nil {
+			return errors.Join(ErrReturnJob, err)
+		}
+
+		bodyReader = bytes.NewReader(b)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, u, bodyReader)
 	if err != nil {
 		return errors.Join(ErrReturnJob, err)
 	}
+
+	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := b.client.Do(req)
 	if err != nil {
@@ -117,7 +138,7 @@ func (b *baseJob) Return(ctx context.Context) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode >= 400 {
-		return buildError(req.Body, ErrReturnJob)
+		return buildError(resp.Body, ErrReturnJob)
 	}
 
 	return nil
